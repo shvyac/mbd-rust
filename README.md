@@ -113,6 +113,8 @@ Square 86 mm × 86 mm single, connecting rod 145 mm. Displacement `499.56 cm³`,
 
 The gas load is not a calibrated combustion model. Absolute pressure is a polytropic motored curve referenced to bottom dead center (`n = 1.30`, `P_bdc = P_crankcase = 1×10⁵ Pa`, compression ratio 10) plus one Gaussian per revolution (peak `3.5 MPa`, center 12° after top dead center, `σ = 18°`). The force on the crown is `(P − P_crankcase) × area` along `−Y`. The cycle-mean indicated torque of that curve is **27.168 N·m**. The dynamic run applies the opposite torque as a brake, so the mean crank acceleration stays near zero.
 
+![Single-cylinder engine model schematic](docs/figures/model_engine.svg)
+
 ## Running
 
 ```bash
@@ -127,6 +129,8 @@ cargo run --release --example flexible_engine
 The examples write CSV and SVG under `output/` (gitignored) and the figures checked in below. Release timings are from one run on the machine that produced this file; they are wall-clock times of the loop named in each row, not of process startup.
 
 ## Validation
+
+![Pendulum model schematics](docs/figures/model_pendulums.svg)
 
 ### Simple pendulum
 
@@ -207,6 +211,8 @@ Four revolutions of the pressure curve do `4 × 2π × 27.168 = 682.81 J` of gas
 `ModalBody` is a floating-frame body. A material point is `r = R + A(p) (ū + Φ η)`. The mass matrix and the quadratic-velocity force are built from the shape integrals of Shabana's FFRF (mass, static moment `S`, inertia `J0 + J1 η + J2 η η`, modal angular-momentum coefficients `Γ`, and the outer products that make the centripetal modal force). Those integrals are checked against a direct sum over the same mass points. Modal stiffness and a diagonal damping `2 ζ ω` (or a Rayleigh matrix `α M + β K`) enter `Q`. Elastic energy `½ ηᵀ K η` is part of the mechanical energy. Gravity acts at the deformed center of mass.
 
 The piston is not a commercial mesh. `reduction` builds a straight 3D Euler–Bernoulli beam (12 degrees of freedom per element, consistent mass), runs a Craig–Bampton reduction with the wrist and the crown as boundary nodes, and keeps the flexible eigenvectors of that reduced pencil. Constraint modes of a single free node are the rigid-body modes, so they leave the basis when the six rigid eigenvalues are dropped; the fixed-interface modes, together with both ends retained as boundaries, are what approximate the free-free spectrum. The component is written and read back through the text format below before the engine runs, so the file path is the one a later Nastran import would use.
+
+![Craig–Bampton flexible piston model schematic](docs/figures/model_flexible_piston.svg)
 
 ### Component file `MBC 1`
 

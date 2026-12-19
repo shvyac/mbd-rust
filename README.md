@@ -1,5 +1,7 @@
 # mbd-core
 
+English | [日本語](README.ja.md)
+
 Multibody core with rigid bodies and a floating-frame modal body. Every body owns a variable-length coordinate block whose first seven entries are a floating frame. A modal body appends one coordinate per mode. Joints call the body for point and vector Jacobians, so the joint code does not change when a body grows modal columns.
 
 The headline model is a single-cylinder slider-crank, first rigid and then with a Craig–Bampton piston. A simple pendulum and a double pendulum are the small sanity checks.

@@ -1,0 +1,11 @@
+[package]
+name = "mbd-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Rigid-body core of a multibody dynamics solver, structured so floating-frame flexible bodies can be added later"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+nalgebra = "0.33"

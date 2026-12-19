@@ -6,6 +6,17 @@
 
 主要なモデルは単気筒のスライダクランクで、まず剛体として扱い、次に梁のCraig-Bampton法によるピストン、さらに3D HEX20ソリッドピストンを組み込みます。単振り子と二重振り子は、小さな動作確認用のモデルです。
 
+## システム全体構成
+
+![Rust CAE/MBD システム全体図](docs/figures/whole_system_architecture.svg)
+
+本リポジトリは、4つのリポジトリからなるRust CAE/MBDスイートの一部です。
+
+1. [rust-piston-cad](https://github.com/shvyac/rust-piston-cad) — ステージ1 — 3DパラメトリックCAD
+2. [rust-piston-mesher](https://github.com/shvyac/rust-piston-mesher) — ステージ2 — 3D六面体／四面体メッシャー
+3. **[mbd-rust](https://github.com/shvyac/mbd-rust)**（本リポジトリ） — ステージ3 — 3D有限要素Craig–Bampton縮約とMBDソルバー
+4. [rust-piston-post](https://github.com/shvyac/rust-piston-post) — ステージ4 — 3D CAE/MBDポストプロセッサー
+
 ## 構成
 
 | モジュール | 役割 |

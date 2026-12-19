@@ -12,12 +12,15 @@
 //! the roadmap toward flexible bodies.
 
 pub mod body;
+pub mod cb3d;
 pub mod engine;
+pub mod fem3d;
 pub mod math;
 pub mod modal;
 pub mod pendulum;
 pub mod reduction;
 pub mod solver;
+pub mod sparse;
 pub mod system;
 
 pub use body::{Body, RigidBody};
@@ -31,6 +34,14 @@ pub use modal::{AttachmentNode, ModalBody, ShapeIntegrals};
 pub use pendulum::{
     analytical_period, double_pendulum, frame_angle_z, simple_pendulum, DoublePendulumSpec,
     PendulumSpec,
+};
+pub use cb3d::{
+    cantilever_tip_deflection, describe_mode, free_free_modes, reduce_solid, solid_piston,
+    SolidReduction,
+};
+pub use fem3d::{
+    brick_mesh, parse_inp, parse_json, piston_mesh, read_inp, read_json, surface_quads, write_inp,
+    write_json, HexMesh, HexType, MassKind, PistonMeshSpec, SolidMaterial, SolidModel,
 };
 pub use reduction::{
     analytical_free_free, euler_bernoulli_tip, modal_damping, piston_modal_body, rayleigh_damping,

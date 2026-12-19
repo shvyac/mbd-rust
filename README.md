@@ -4,7 +4,7 @@ English | [日本語](README.ja.md)
 
 Multibody core with rigid bodies and a floating-frame modal body. Every body owns a variable-length coordinate block whose first seven entries are a floating frame. A modal body appends one coordinate per mode. Joints call the body for point and vector Jacobians, so the joint code does not change when a body grows modal columns.
 
-The headline model is a single-cylinder slider-crank, first rigid and then with a Craig–Bampton piston. A simple pendulum and a double pendulum are the small sanity checks.
+The headline model is a single-cylinder slider-crank, first rigid, then with a beam Craig–Bampton piston, then with a 3D HEX20 solid piston. A simple pendulum and a double pendulum are the small sanity checks.
 
 ## Layout
 
@@ -13,6 +13,9 @@ The headline model is a single-cylinder slider-crank, first rigid and then with 
 | `body` | `Body` trait and `RigidBody`. Mass matrix, gyroscopic force, point and vector Jacobians. |
 | `modal` | Floating-frame modal body, inertia shape integrals, and the `MBC 1` component file. |
 | `reduction` | 3D Euler–Bernoulli beam and its Craig–Bampton reduction. No external FE package. |
+| `fem3d` | `HEX8` / `HEX20` assembly, CalculiX `.inp` and JSON mesh import, built-in all-hex piston. |
+| `cb3d` | Sparse Craig–Bampton reduction of a solid mesh to an `MBC 1` body. |
+| `sparse` | Symmetric sparse matrix, Cholesky solve, and subspace eigeniteration. |
 | `system` | Markers, joints, applied loads, rheonomic drives, assembly of `Φ` and `Φ_q`. |
 | `solver` | Kinematic Newton solves, index-3 generalized-α, minimum-norm reactions. |
 | `engine` | Single-cylinder geometry, gas pressure, and an independent planar inverse-dynamics check. |
@@ -124,6 +127,7 @@ cargo run --release --example pendulum
 cargo run --release --example double_pendulum
 cargo run --release --example engine
 cargo run --release --example flexible_engine
+cargo run --release --example solid_piston_engine
 ```
 
 The examples write CSV and SVG under `output/` (gitignored) and the figures checked in below. Release timings are from one run on the machine that produced this file; they are wall-clock times of the loop named in each row, not of process startup.
@@ -290,9 +294,40 @@ The crown motion is the axial compression. `F L / (E A)` at 30 kN is about 10 μ
 
 `cargo run --release --example flexible_engine` writes `output/flexible_summary.txt`, `output/piston.mbc`, and `output/flexible_engine.csv`.
 
+## 3D solid piston
+
+`fem3d` assembles isotropic `HEX8` (`C3D8`, 2×2×2 Gauss) and `HEX20` (`C3D20`, 3×3×3 Gauss) elements. Consistent mass is the default; lumped mass is available and both recover the total mass and the center of mass of a brick. A CalculiX / Abaqus deck may contain `*NODE`, `*ELEMENT, TYPE=C3D8` or `C3D20` with continuation lines, `*NSET` (including `GENERATE`), and optional `*ELASTIC` / `*DENSITY`. The JSON mesh uses `nodes`, `elements`, `element_type`, `node_sets`, and `material`.
+
+The built-in piston is an all-hex solid: 86 mm bore, 55 mm height, crown, under-crown cavity, and a wrist-pin bore along `Z`. Default HEX20 mesh: 638 nodes, 88 elements, 1914 degrees of freedom, mass 0.33439 kg. Craig–Bampton retains every translational degree of freedom of `WRIST_PIN` and `CROWN` (339 boundary degrees of freedom) plus 12 fixed-interface modes, then keeps 8 free-free flexible modes. The wrist joint and the gas force use averaged master nodes. Shape integrals are Gauss integrals of the nodal modes. The component is written to `output/solid_piston_3d.mbc`.
+
+HEX20 checks, release:
+
+| Check | Result |
+| --- | --- |
+| Cantilever tip, 0.40 m × 16 mm × 20 mm, 200 N | 8.671674×10⁻³ m vs `PL³/(3EI)` 8.928571×10⁻³ m, relative 2.877×10⁻² |
+| Free-free first bending | 3283.972 rad/s vs 3288.564 rad/s, relative 1.40×10⁻³ |
+| Free-free first axial | 39985.470 rad/s vs `π/L √(E/ρ)` 39990.517 rad/s, relative 1.26×10⁻⁴ |
+| Free-free rigid modes | 6 eigenvalues with `|ω²| < 2×10⁻⁴` |
+
+Fired engine, `ρ_∞ = 0`, `h = 10⁻⁴ s`, 843 steps, about 4 revolutions. The catalog rigid piston is 0.35 kg; the solid mesh is 0.33439 kg, so the flexibility comparison uses a rigid body with the solid mass and inertia.
+
+| | Catalog rigid | Mass-matched rigid | HEX20 piston |
+| --- | ---: | ---: | ---: |
+| Reduction wall clock | — | — | 1.359 s |
+| Integration wall clock | 0.229 s | 0.232 s | 0.863 s |
+| End rpm | 2475.2343 | 2475.2476 | 2473.2379 |
+| Peak side / main / wrist (N) | 2424.368 / 27132.870 / 28659.363 | 2432.811 / 27198.626 / 28725.329 | 2431.985 / 27199.254 / 28915.564 |
+| Change vs mass-matched rigid | | | −2.010 rpm, side −0.826 N, main +0.629 N, wrist +190.235 N |
+| Peak crown / skirt deformation | | | 41.907 µm / 88.413 µm |
+
+Retained frequencies: 6.158, 6.167, 10.496, 14.332, 14.332, 16.032, 18.725, 20.083 kHz. The labels from the nodal shapes are crown bending, skirt ovalization, axial crown compression, a crown-bending pair, skirt bending, wrist-pin deformation, and skirt bending. The fired response is carried by the axial mode (`|η|` peak 7.29×10⁻⁶) and the last skirt mode (`|η|` peak 1.60×10⁻⁵).
+
+`cargo run --release --example solid_piston_engine` also writes `output/solid_piston_results.json`: mesh nodes, hex corners, surface quads, mode shapes, and a time history of crank angle, piston pose, and modal amplitudes.
+
 ## Roadmap
 
-- Read a Craig–Bampton component from Nastran DMIG/OP2, Code_Aster, or CalculiX into the `MBC 1` fields. The in-code beam is the stand-in until that parser exists.
+- Read Nastran DMIG/OP2 or a CalculiX results file. The `.inp` mesh importer is in place; the reduced matrices still come from the in-code assembler.
+- A finer piston mesh. The demo mesh is coarse enough to reduce in about a second, and the pin bore is a projected stair-step.
 - Elastic rotation at an interface node, so a fixed or revolute joint can clamp the boundary rotation and not only the boundary translation.
 - A quasi-static (or much smaller) step for modes whose period is far below `h`, so a fired run can keep `ρ_∞ = 1` without the axial reaction ring.
 - Contact, which wants a different constraint treatment than the bilateral joints here.
